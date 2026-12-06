@@ -1,6 +1,6 @@
 # D35 · 2026-12-04 (금) · 깨지기 쉬운 표를 저장해 봤다
 
-- 상태: **검수완료** (2026-12-04, 사용자 확인. approve.py --batch로 확정)
+- 상태: **게시됨** (2026-12-06 13:05, post.py)
 - 글자 수: 290자
 - 사진: posts/images/D35/D35-table.png
 - 근거: `validation-log.md` 시험: 깨지기 쉬운 표 (2026-12-04), 자료 `validation-data/table-roundtrip/`

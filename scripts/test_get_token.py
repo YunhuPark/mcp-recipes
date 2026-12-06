@@ -38,6 +38,46 @@ def good_script(user_id="777", me_id="777", expires_in=5184000):
             (200, {"id": me_id})]
 
 
+class RefreshTests(unittest.TestCase):
+    OLD, NEW = "TESTONLY-old-token", "TESTONLY-refreshed-token"
+
+    def run_refresh(self, script, env=True, answer="y"):
+        saved, out = {}, []
+        tr = FakeTransport(script)
+        environ = {post.TOKEN_ENV: self.OLD, post.USER_ENV: "777"} if env else {}
+        with __import__("unittest.mock", fromlist=["patch"]).patch.dict("os.environ", environ, clear=True):
+            code = gt.main(["--refresh"], transport=tr, prompt=lambda _: answer, now=NOW,
+                           env_setter=lambda k, v: saved.__setitem__(k, v), out=out.append)
+        return code, saved, "\n".join(out), tr
+
+    def test_refresh_saves_the_new_expiry_after_checking_the_same_account(self):
+        code, saved, out, tr = self.run_refresh([(200, {"access_token": self.NEW, "token_type": "bearer", "expires_in": 5184000}), (200, {"id": "777"})])
+        self.assertEqual(code, 0)
+        self.assertEqual(saved[post.EXPIRES_ENV], "2026-12-20")
+        self.assertEqual(saved[post.TOKEN_ENV], self.NEW)
+        self.assertIn("refresh_access_token", tr.calls[0][1])
+        self.assertNotIn(self.NEW, out)
+        self.assertNotIn(self.OLD, out)
+
+    def test_a_different_account_is_never_saved(self):
+        code, saved, out, _ = self.run_refresh([(200, {"access_token": self.NEW, "expires_in": 5184000}), (200, {"id": "999"})])
+        self.assertEqual((code, saved), (1, {}))
+        self.assertNotIn(self.NEW, out)
+
+    def test_failure_saves_nothing_and_leaks_nothing(self):
+        code, saved, out, _ = self.run_refresh([(400, {"error": {"message": "bad " + self.OLD}})])
+        self.assertEqual((code, saved), (1, {}))
+        self.assertNotIn(self.OLD, out)
+
+    def test_no_env_token_makes_no_call(self):
+        code, saved, out, tr = self.run_refresh([], env=False)
+        self.assertEqual((code, tr.calls, saved), (2, [], {}))
+
+    def test_declining_saves_nothing(self):
+        code, saved, _, _ = self.run_refresh([(200, {"access_token": self.NEW, "expires_in": 5184000}), (200, {"id": "777"})], answer="n")
+        self.assertEqual((code, saved), (0, {}))
+
+
 class ParseTests(unittest.TestCase):
     def test_plain_code(self):
         self.assertEqual(gt.parse_code("abc123"), "abc123")

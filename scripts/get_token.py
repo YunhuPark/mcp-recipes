@@ -15,6 +15,7 @@ Claude는 이 스크립트를 실행하지 않는다 (비밀값을 보지 않기
 from __future__ import annotations
 
 import argparse
+import os
 import getpass
 import sys
 import urllib.parse
@@ -110,6 +111,27 @@ def exchange(transport, *, app_id: str, app_secret: str, redirect_uri: str, code
     return {"token": long_token, "user_id": str(user_id), "expires": expires}
 
 
+def refresh(transport, token: str, user_id: str, now: datetime) -> dict:
+    """장기 토큰을 갱신한다 (발급 24시간 뒤부터 만료 전까지 가능, 공식 문서 기준). 같은 계정인지 읽기 전용 호출로 확인한 뒤에만 돌려준다."""
+    q = urllib.parse.urlencode({"grant_type": "th_refresh_token", "access_token": token})
+    try:
+        status, body = transport.request("GET", f"{GRAPH}/refresh_access_token?{q}", None)
+    except post_mod.NetworkError as e:
+        raise TokenError(f"갱신 중 네트워크 오류({e})") from None
+    new = body.get("access_token") if isinstance(body, dict) else None
+    expires_in = body.get("expires_in") if isinstance(body, dict) else None
+    secrets = [token, new or ""]
+    if not (200 <= status < 300) or not new or not isinstance(expires_in, (int, float)):
+        raise TokenError(f"토큰을 갱신하지 못했습니다 ({_error_text(status, body, secrets)}). 만료됐거나 발급 24시간이 안 지났을 수 있습니다")
+    try:
+        status, body = transport.request("GET", f"{post_mod.API_BASE}/me?" + urllib.parse.urlencode({"fields": "id", "access_token": new}), None)
+    except post_mod.NetworkError as e:
+        raise TokenError(f"갱신한 토큰 확인 중 네트워크 오류({e})") from None
+    if not (200 <= status < 300) or not isinstance(body, dict) or str(body.get("id")) != str(user_id):
+        raise TokenError(f"갱신한 토큰으로 같은 계정을 확인하지 못했습니다 ({_error_text(status, body, secrets)}). 저장하지 않습니다")
+    return {"token": new, "user_id": str(user_id), "expires": (now + timedelta(seconds=int(expires_in))).date().isoformat()}
+
+
 def set_user_env(name: str, value: str) -> None:
     """Windows 사용자 환경 변수에 저장한다 (명령줄에 값이 남지 않도록 레지스트리에 직접 쓴다)."""
     import winreg
@@ -169,9 +191,24 @@ def main(argv=None, *, transport=None, prompt=input, secret_prompt=getpass.getpa
     ap.add_argument("--show-token", action="store_true", help="저장하지 않고 토큰을 화면에 보여 준다")
     ap.add_argument("--from-token", action="store_true",
                     help="대시보드 '사용자 토큰 생성기'로 만든 장기 토큰을 붙여 넣어 확인하고 저장한다 (리디렉션 URI, 앱 시크릿 불필요)")
+    ap.add_argument("--refresh", action="store_true",
+                    help="지금 환경 변수의 장기 토큰을 갱신해 새 만료일로 저장한다 (앱 시크릿, 리디렉션 URI 불필요)")
     ap.add_argument("--scopes", default=SCOPES, help="요청할 권한(쉼표로 구분). 앱 대시보드에 추가한 권한과 같아야 한다")
     args = ap.parse_args(argv)
     now = now or datetime.now()
+
+    if args.refresh:
+        token, user_id = os.environ.get(post_mod.TOKEN_ENV, ""), os.environ.get(post_mod.USER_ENV, "")
+        if not token or not user_id:
+            out(f"{post_mod.TOKEN_ENV}, {post_mod.USER_ENV} 가 있는 터미널에서 실행하세요 (새 터미널을 여세요)")
+            return 2
+        try:
+            result = refresh(transport or post_mod.RealTransport(), token, user_id, now)
+        except TokenError as e:
+            out(f"\n실패: {e}")
+            return 1
+        out(f"\n갱신했고 같은 계정임을 확인했습니다. 새 만료 예정일 {result['expires']}.")
+        return finish(result, args.show_token, prompt, env_setter, out)
 
     if args.from_token:
         token = secret_prompt("대시보드 '사용자 토큰 생성기'에서 만든 토큰을 붙여 넣으세요 (화면에 보이지 않습니다): ").strip()
