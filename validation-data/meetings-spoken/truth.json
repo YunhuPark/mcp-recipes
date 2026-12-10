@@ -1,0 +1,92 @@
+[
+ {
+  "task": "제휴 메일 회신",
+  "kind": "cancelled",
+  "owner": null,
+  "due": null
+ },
+ {
+  "task": "주간 성과 리포트",
+  "kind": "due_changed",
+  "owner": "하늘",
+  "due": "2026-12-21"
+ },
+ {
+  "task": "상세페이지 이미지 교체",
+  "kind": "plain",
+  "owner": "하늘",
+  "due": "2026-12-16"
+ },
+ {
+  "task": "랜딩 문구 초안",
+  "kind": "interrupted",
+  "owner": "도윤",
+  "due": "2026-12-23"
+ },
+ {
+  "task": "고객 인터뷰 질문지",
+  "kind": "interrupted",
+  "owner": "나은",
+  "due": "2026-12-15"
+ },
+ {
+  "task": "촬영 장소 섭외",
+  "kind": "reassigned",
+  "owner": "도윤",
+  "due": "2026-12-18"
+ },
+ {
+  "task": "쿠폰 정산 확인",
+  "kind": "plain",
+  "owner": "도윤",
+  "due": "2026-12-21"
+ },
+ {
+  "task": "블로그 일정표",
+  "kind": "interrupted",
+  "owner": "나은",
+  "due": "2026-12-21"
+ },
+ {
+  "task": "문의 답변 템플릿",
+  "kind": "plain",
+  "owner": "서아",
+  "due": "2026-12-23"
+ },
+ {
+  "task": "경쟁사 가격 조사",
+  "kind": "reassigned",
+  "owner": "서아",
+  "due": "2026-12-18"
+ },
+ {
+  "task": "당첨자 안내문",
+  "kind": "cancelled",
+  "owner": null,
+  "due": null
+ },
+ {
+  "task": "뉴스레터 발송 일정",
+  "kind": "due_changed",
+  "owner": "지호",
+  "due": "2026-12-21"
+ },
+ {
+  "task": "카드뉴스 제작",
+  "kind": "reassigned",
+  "owner": "서아",
+  "due": "2026-12-17"
+ },
+ {
+  "task": "광고 소재 시안",
+  "kind": "cancelled",
+  "owner": null,
+  "due": null
+ },
+ {
+  "task": "현수막 시안 요청",
+  "kind": "due_changed",
+  "owner": "도윤",
+  "due": "2026-12-18"
+ }
+]
