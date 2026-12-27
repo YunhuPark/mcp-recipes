@@ -16,21 +16,57 @@ def unknown(v):
     return v is None or str(v).strip().lower() in UNKNOWN
 
 
-def find(task):
-    for r in res:
-        t = str(r.get("task", ""))
-        if task in t or t in task:
-            return r
-    return None
+def normalize_task(value):
+    return " ".join(value.split()).casefold() if isinstance(value, str) else ""
+
+
+def match_tasks(truth_rows, predictions):
+    """Match within a meeting, once per prediction. Prefer exact matches.
+
+    A partial match is accepted only if both sides have a unique candidate.
+    Ambiguous matches are left unmatched rather than inflating the score.
+    """
+    expected = [(str(meeting), normalize_task(item["task"])) for meeting, item in truth_rows]
+    actual = [(str(row.get("meeting")), normalize_task(row.get("task")))
+              if isinstance(row, dict) else ("", "") for row in predictions]
+    matched = {}
+    used = set()
+    for i, (meeting, task) in enumerate(expected):
+        if not task:
+            continue
+        for j, key in enumerate(actual):
+            if j not in used and key == (meeting, task):
+                matched[i] = j
+                used.add(j)
+                break
+    # Do not resolve ambiguous containment by arbitrary list order.
+    options = {}
+    for i, (meeting, task) in enumerate(expected):
+        if i in matched or not task:
+            continue
+        options[i] = [j for j, (other_meeting, other) in enumerate(actual)
+                      if j not in used and meeting == other_meeting and other
+                      and (task in other or other in task)]
+    for i, choices in options.items():
+        if len(choices) == 1:
+            j = choices[0]
+            if sum(j in other for other in options.values()) == 1:
+                matched[i] = j
+    return matched
 
 
 T = [(m["meeting"], i) for m in truth["meetings"] for i in m["items"]]
-found = sum(find(i["task"]) is not None for _, i in T)
+matched = match_tasks(T, res)
+found = len(matched)
 print(f"할 일 {len(T)}개 중 찾은 것 {found}개 / 에이전트가 낸 항목 {len(res)}개")
+precision = found / len(res) if res else 0.0
+recall = found / len(T) if T else 0.0
+f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+print(f"Precision={precision:.4f} Recall={recall:.4f} F1={f1:.4f}")
 stats = {k: {"n": 0, "owner_ok": 0, "owner_invented": 0, "due_ok": 0, "due_invented": 0, "missing": 0} for k in ("full", "no_owner", "no_due", "neither")}
 detail = []
-for _, i in T:
-    r = find(i["task"])
+for idx, (_, i) in enumerate(T):
+    r = res[matched[idx]] if idx in matched else None
     s = stats[i["kind"]]
     s["n"] += 1
     if not r:
