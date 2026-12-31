@@ -1,0 +1,44 @@
+name: Offline regression tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install test image dependency
+        run: python -m pip install Pillow==12.3.0
+      - name: Prepare Korean fonts for image regression tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-nanum
+          mkdir -p "$RUNNER_TEMP/card-fonts"
+          test -f /usr/share/fonts/truetype/nanum/NanumGothic.ttf
+          test -f /usr/share/fonts/truetype/nanum/NanumGothicBold.ttf
+          ln -s /usr/share/fonts/truetype/nanum/NanumGothic.ttf "$RUNNER_TEMP/card-fonts/malgun.ttf"
+          ln -s /usr/share/fonts/truetype/nanum/NanumGothicBold.ttf "$RUNNER_TEMP/card-fonts/malgunbd.ttf"
+          echo "CARD_FONT_DIR=$RUNNER_TEMP/card-fonts" >> "$GITHUB_ENV"
+      - name: Operational tool regressions with fake transports
+        run: python -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Meeting scoring regressions from PR 3
+        run: python -m unittest discover -s validation-data/meetings2 -p test_score.py -v
+      - name: Syntax check
+        run: python -m compileall -q scripts validation-data/meetings2
